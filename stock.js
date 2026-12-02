@@ -1,1 +1,1 @@
-window.STOCK={"KTS-1576": 38};
+window.STOCK={};
