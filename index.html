@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Калькулятор закупки</title>
+<meta name="theme-color" content="#1f2937">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Закупка">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--mute:#6b7280;--line:#e5e7eb;--acc:#2563eb;--ok:#047857;--warn:#b45309;--warnbg:#fef3c7}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#161b26;--ink:#f3f4f6;--mute:#9ca3af;--line:#283042;--acc:#60a5fa;--ok:#34d399;--warn:#fbbf24;--warnbg:#3a2e0b}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 0 8px}
+.set{display:grid;grid-template-columns:1fr;gap:8px}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--mute)}
+input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;font-size:16px}
+.rateinfo{font-size:12px;color:var(--mute);margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc);padding:4px 6px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+main{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:72px 1fr;gap:10px}
+.card img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.model{font-weight:700}
+.price{font-weight:700;font-size:18px;color:var(--ok);white-space:nowrap}
+.desc{color:var(--mute);font-size:13px}
+.meta{font-size:12px;color:var(--mute);margin-top:2px}
+.calc{font-size:12px;margin-top:6px;background:var(--bg);border-radius:8px;padding:6px 8px;display:none}
+.card.open .calc{display:block}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px}
+.warn input{margin-top:4px;padding:6px 8px}
+.row{display:flex;gap:6px;align-items:center;margin-top:6px}
+.row input{width:80px;padding:6px 8px}
+.row span{font-size:12px;color:var(--mute)}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.tot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tot b{font-size:20px;color:var(--ok)}
+#orderList{display:none;max-height:45vh;overflow:auto;margin-bottom:8px;font-size:13px}
+footer.open #orderList{display:block}
+#orderList table{width:100%;border-collapse:collapse}
+#orderList td{padding:4px 2px;border-bottom:1px solid var(--line)}
+#orderList td.n{text-align:right;white-space:nowrap}
+.empty{color:var(--mute);text-align:center;padding:30px}
+.card img{cursor:zoom-in}
+.card .model{cursor:pointer}
+#detail{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;display:none;padding:calc(10px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+#detail.show{display:block}
+#detail .big{width:100%;max-height:52vh;object-fit:contain;background:#fff;border-radius:14px}
+#detail h2{margin:10px 0 2px;font-size:22px}
+#detail .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:10px 0}
+#detail .kv span:nth-child(odd){color:var(--mute)}
+#detail .feat{font-size:14px;white-space:pre-line;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+#detail .close{position:sticky;top:0;float:right;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+#detail .calc{display:block;font-size:14px}
+body.tg header{padding-top:10px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tab{flex:1;background:var(--card);color:var(--ink);border:1px solid var(--line);font-weight:600}
+.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+body.ftab .set,body.ftab .rateinfo,body.ftab .filters,body.ftab footer{display:none}
+#files{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#files[hidden],main[hidden]{display:none}
+.fcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.fcard .fname{font-weight:700;word-break:break-all}
+.fcard .fmeta{font-size:13px;color:var(--mute);margin-top:4px}
+.fcard button{margin-top:8px}
+.stk{display:inline-block;font-size:12px;font-weight:600;border-radius:8px;padding:1px 7px;margin-top:3px;background:#e3f6e8;color:#1b7f3b}
+.stk.no{background:var(--bg);color:var(--mute);font-weight:400}
+.stk.neg{background:var(--warnbg);color:var(--warn)}
+.only{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);grid-column:1/-1}
+.only input{width:auto}
+.rbanner{display:none;background:var(--acc);color:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+body.recv .rbanner{display:block}
+body.recv .tabs,body.recv .set,body.recv .rateinfo,body.recv .price,body.recv .calc,body.recv [data-x],body.recv .warn{display:none}
+body.inv .rbanner{background:#0f766e}
+.rrow{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.rrow input{width:64px;padding:6px 8px}
+.rrow .over{color:var(--warn);font-weight:600}
+body.sale .rbanner{background:var(--ok)}
+.rrow span{font-size:12px;color:var(--mute)}
+.card.got{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+body.rest footer{display:none}
+body.rest .rbanner{background:#0f766e}
+.stk.big{font-size:15px;padding:3px 10px}
+.note{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="rbanner" id="rbanner">📥 <b>Приёмка на склад</b><br>Выберите прайс и укажите, сколько пришло (коробки и/или штуки).</div>
+  <div class="tabs"><button class="tab on" data-tab="goods">🛍 Товары</button><button class="tab" data-tab="files">📂 Файлы</button></div>
+  <div class="set">
+    <label class="f" style="display:none">Курс<input id="rate" type="number" step="0.0001" inputmode="decimal"></label>
+    <label class="f">Доставка, $ за 1 кг<input id="tariff" type="number" step="0.01" inputmode="decimal"></label>
+  </div>
+  <div class="rateinfo"><span id="rateSrc"></span><button class="ghost" id="refresh">↻ обновить курс</button></div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="Поиск: модель, 8&quot;, микрофон…">
+    <select id="cat"></select>
+    <label class="only"><input type="checkbox" id="inStock"> Только в наличии на складе</label>
+  </div>
+</header>
+<main id="list"></main>
+<section id="files" hidden></section>
+<div id="detail"></div>
+<footer id="foot">
+  <div id="orderList"></div>
+  <div class="tot">
+    <div><div style="font-size:12px;color:var(--mute)" id="totMeta">Заказ пуст</div><b id="totSum">0.00 $</b></div>
+    <div style="display:flex;gap:6px"><button class="ghost" id="clear">Очистить</button><button id="toggle">Заказ ▲</button></div>
+  </div>
+</footer>
+<script src="data.js"></script>
+<script src="files.js"></script>
+<script src="stock.js"></script>
+<script>
+const STOCK=(()=>{try{const s=new URLSearchParams(location.search).get('s');if(s) return JSON.parse(s)}catch(e){} return window.STOCK||{}})();   // свежие остатки приходят в ссылке из бота
+const stk=p=>STOCK[p.model]||0;
+const stkBadge=p=>{const n=stk(p);return n>0?`<span class="stk">📦 В наличии ${n} шт</span>`:n<0?`<span class="stk neg">📦 ${n} шт</span>`:`<span class="stk no">нет на складе</span>`};
+const P=window.PRODUCTS.map(p=>({...p,id:p.uid})), BY={}; P.forEach(p=>BY[p.id]=p);
+const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+const $=id=>document.getElementById(id);
+let rate=LS.get('rate',null), rateDate=LS.get('rateDate',null), rateManual=LS.get('rateManual',false);
+let tariff=LS.get('tariff',1.3);
+let kzt=LS.get('kzt',null);   // тенге за 1 $
+const buy=p=>rate?p.urumqi/rate:null;   // закупка в $
+const buyText=p=>{const b=buy(p);return b==null?'—':(kzt?Math.round(b*kzt).toLocaleString('ru-RU')+' ₸ ('+f2(b)+' $)':f2(b)+' $')};
+let weights=LS.get('weights',{});   // ручной вес брутто для моделей без веса
+let order=LS.get('order',{});       // id -> коробок
+for(const k in order) if(!BY[k]) delete order[k];   // товары из удалённых прайсов
+const MODE=(m=>['in','sale','inv','rest'].includes(m)?m:null)(new URLSearchParams(location.search).get('mode'));
+const RECV=!!MODE, SALE=MODE==='sale', INV=MODE==='inv', RKEY={in:'recv',sale:'sale',inv:'inv'}[MODE];
+if(RECV) document.body.classList.add('recv');
+if(SALE){document.body.classList.add('sale');
+  $('rbanner').innerHTML='📤 <b>Продажа</b><br>Укажите, сколько продали, и цену в тенге: за 1 шт или общую сумму, за сколько продали.'}
+const REST=MODE==='rest';
+if(REST){document.body.classList.add('rest');
+  const st=Object.values(STOCK).filter(n=>n>0);
+  $('rbanner').innerHTML=`📊 <b>Остатки на складе</b><br>В наличии: ${st.length} моделей, ${st.reduce((a,n)=>a+n,0)} шт`}
+if(INV){document.body.classList.add('inv');
+  const st=Object.values(STOCK).filter(n=>n>0);
+  $('rbanner').innerHTML=`📊 <b>Остатки на складе</b>: ${st.length} моделей, ${st.reduce((a,n)=>a+n,0)} шт<br>Чтобы исправить, поменяйте число и нажмите «Сохранить остатки».`}
+let recv=RECV?LS.get(RKEY,{}):{};   // приёмка/продажа: id -> {b: коробок, s: штук, p: цена $/шт}
+for(const k in recv) if(!BY[k]) delete recv[k];
+const isSel=id=>INV?(recv[id]!==undefined&&recv[id].v!==stk(BY[id])):rpcs(id)>0;
+const rpcs=id=>{if(INV) return 0;const r=recv[id];return r?(+r.b||0)*BY[id].qty+(+r.s||0):0};
+function rtext(id){
+  if(INV){if(!isSel(id)) return '';const a=stk(BY[id]),v=recv[id].v,d=v-a;return `было ${a} → <b>${v}</b> (${d>0?'+':''}${d})`}
+  const n=rpcs(id);if(!n) return '';
+  let t='= '+n+' шт'; const r=recv[id];
+  if(SALE&&sprice(id)) t+=' · '+tg(n*sprice(id))+(r.t?` (${tg(sprice(id))}/шт)`:'');
+  if(SALE&&n>stk(BY[id])) t+=` <span class="over">⚠ на складе ${stk(BY[id])}</span>`;
+  return t}
+const sprice=id=>{const r=recv[id],n=rpcs(id);if(!r) return 0;return r.t&&n?r.t/n:(r.p||0)};
+const tg=x=>Math.round(x).toLocaleString('ru-RU')+' ₸';
+const f2=x=>(Math.round(x*100)/100).toFixed(2);
+
+function gross(p){return p.gross || parseFloat(weights[p.model])||null}
+function unit(p){
+  const g=gross(p); if(!g||!rate||!p.qty) return null;
+  const ship=g*tariff/p.qty, goods=p.urumqi/rate;
+  return {g,ship,goods,total:ship+goods};
+}
+
+async function loadRate(force){
+  const fresh=rateDate && (Date.now()-new Date(rateDate).getTime()<6*3600e3);
+  if(rateManual && !force){showRate();return}
+  if(fresh && !force && rate && kzt){showRate();return}
+  $('rateSrc').textContent='Загружаю курс…';
+  try{
+    const r=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-store'});
+    const d=await r.json(); if(!d.rates||!d.rates.CNY) throw 0;
+    rate=+d.rates.CNY.toFixed(4); if(d.rates.KZT){kzt=+d.rates.KZT.toFixed(2);LS.set('kzt',kzt)} rateDate=new Date().toISOString(); rateManual=false;
+    LS.set('rate',rate);LS.set('rateDate',rateDate);LS.set('rateManual',false);
+  }catch(e){ if(!rate){rate=7.0;} $('rateSrc').textContent='Не удалось загрузить курс, введите вручную'; $('rate').value=rate; render(); return }
+  showRate(); render();
+}
+function showRate(){
+  $('rate').value=rate??'';
+  $('rateSrc').textContent = rateManual ? 'Курс введён вручную' :
+    rateDate ? 'Курс обновлён '+new Date(rateDate).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+}
+
+const FILES=window.FILES||[];
+$('cat').innerHTML='<option value="">Все прайсы ('+P.length+')</option>'+FILES.map(f=>`<option value="${f.id}">${esc(f.cat)} — ${f.count}</option>`).join('');
+
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function render(){
+  const q=$('q').value.trim().toLowerCase(), c=$('cat').value, only=$('inStock').checked;
+  const items=P.filter(p=>(!c||p.file===c)&&(!only||stk(p)>0)&&(!q||(p.model+' '+p.desc+' '+p.feat).toLowerCase().includes(q)));
+  $('list').innerHTML=items.length?items.map(p=>{
+    const u=unit(p), n=order[p.id]||'';
+    return `<div class="card${RECV&&isSel(p.id)?' got':''}" data-id="${p.id}">
+      <img loading="lazy" src="${p.img}" alt="" data-d="${p.id}">
+      <div>
+        <div class="top"><span class="model" data-d="${p.id}">${esc(p.model)}</span><span class="price">${u?f2(u.total)+' $':'—'}</span></div>
+        <div class="desc">${esc(p.desc)}</div>
+        ${stkBadge(p)}
+        <div class="meta">${RECV?`${p.qty} шт/кор`+(REST&&stk(p)>0?` · ≈${Math.round(stk(p)/p.qty*10)/10} кор`:''):`Закупка ${buyText(p)} · ${p.qty} шт/кор · брутто ${p.gross?p.gross+' кг':'нет данных'}`}</div>
+        ${!p.gross?`<div class="warn">В прайсе нет веса брутто (ошибка #REF!). Введите вес коробки, кг:
+            <input type="number" inputmode="decimal" step="0.01" data-w="${esc(p.model)}" value="${esc(weights[p.model]||'')}"></div>`:''}
+        ${u?`<div class="calc">
+            Доставка: ${u.g} кг × ${tariff} $ ÷ ${p.qty} шт = <b>${f2(u.ship)} $</b><br>
+            Товар: <b>${f2(u.goods)} $</b><br>
+            Итого за шт: ${f2(u.ship)} + ${f2(u.goods)} = <b>${f2(u.total)} $</b><br>
+            За коробку (${p.qty} шт): <b>${f2(u.total*p.qty)} $</b></div>`:''}
+        ${REST?'':INV?`<div class="rrow"><span>На складе:</span><input type="number" min="0" inputmode="numeric" data-rv="${p.id}" value="${recv[p.id]?.v??stk(p)}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>`
+        :RECV?`<div class="rrow"><span>${SALE?'Продали':'Пришло'}:</span><input type="number" min="0" inputmode="numeric" data-rb="${p.id}" value="${recv[p.id]?.b||''}"><span>кор +</span><input type="number" min="0" inputmode="numeric" data-rs="${p.id}" value="${recv[p.id]?.s||''}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>${SALE?`<div class="rrow"><span>Цена за 1 шт:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rp="${p.id}" value="${recv[p.id]?.p||''}" style="width:80px"><span>₸ или всего за всё:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rtot="${p.id}" value="${recv[p.id]?.t||''}" style="width:96px"><span>₸</span></div>`:''}`
+        :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button></div>`}
+      </div></div>`}).join(''):'<div class="empty">Ничего не найдено</div>';
+  renderOrder();
+}
+
+function renderOrder(){
+  if(RECV) return renderRecv();
+  const ids=Object.keys(order).filter(id=>order[id]>0);
+  let sum=0,pcs=0,boxes=0,kg=0,miss=0;
+  const rows=ids.map(id=>{const p=BY[id],b=+order[id],u=unit(p);boxes+=b;pcs+=b*p.qty;
+    if(!u){miss++;return `<tr><td>${esc(p.model)}</td><td class="n">${b} кор × ${p.qty}</td><td class="n">нет веса</td></tr>`}
+    const t=u.total*p.qty*b; sum+=t; kg+=u.g*b;
+    return `<tr><td>${esc(p.model)}<br><span style="color:var(--mute)">${f2(u.total)} $/шт</span></td><td class="n">${b} кор × ${p.qty}</td><td class="n"><b>${f2(t)} $</b></td></tr>`}).join('');
+  $('orderList').innerHTML=ids.length?`<table>${rows}</table>`:'<div class="empty">Укажите количество коробок у моделей</div>';
+  $('totSum').textContent=f2(sum)+' $';
+  updateMain(sum,ids.length);
+  $('totMeta').textContent=ids.length?`${ids.length} мод. · ${boxes} кор · ${pcs} шт · ${Math.round(kg*10)/10} кг`+(miss?` · ⚠ ${miss} без веса`:''):'Заказ пуст';
+}
+
+$('list').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.rv!==undefined){const id=t.dataset.rv,v=parseInt(t.value);
+    if(isNaN(v)||v<0||v===stk(BY[id])) delete recv[id]; else recv[id]={v};
+    LS.set(RKEY,recv); t.closest('.card').querySelector(`[data-rt="${id}"]`).innerHTML=rtext(id);
+    t.closest('.card').classList.toggle('got',isSel(id)); renderOrder(); return}
+  if(t.dataset.rb!==undefined||t.dataset.rs!==undefined||t.dataset.rp!==undefined||t.dataset.rtot!==undefined){const id=t.dataset.rb??t.dataset.rs??t.dataset.rp??t.dataset.rtot;
+    const r=recv[id]||{b:0,s:0};
+    const card=t.closest('.card'), num=Math.max(0,parseFloat(String(t.value).replace(',','.'))||0);
+    if(t.dataset.rp!==undefined){r.p=num;r.t=0;card.querySelector('[data-rtot]').value=''}
+    else if(t.dataset.rtot!==undefined){r.t=num;r.p=0;card.querySelector('[data-rp]').value=''}
+    else r[t.dataset.rb!==undefined?'b':'s']=Math.max(0,parseInt(t.value)||0);
+    if(r.b||r.s||r.p||r.t) recv[id]=r; else delete recv[id]; LS.set(RKEY,recv);
+    const n=rpcs(id); t.closest('.card').querySelector(`[data-rt="${id}"]`).innerHTML=rtext(id);
+    t.closest('.card').classList.toggle('got',n>0); renderOrder()}
+  if(t.dataset.o!==undefined){order[t.dataset.o]=Math.max(0,parseInt(t.value)||0);LS.set('order',order);renderOrder()}
+  if(t.dataset.w!==undefined){weights[t.dataset.w]=t.value;LS.set('weights',weights);
+    clearTimeout(window._wt);window._wt=setTimeout(()=>{const y=scrollY;render();scrollTo(0,y)},700)}
+});
+$('list').addEventListener('click',e=>{const x=e.target.dataset.x;if(x!==undefined)e.target.closest('.card').classList.toggle('open');
+  const d=e.target.dataset.d;if(d!==undefined)openDetail(d)});
+
+// ---------- карточка товара на весь экран
+function openDetail(id){
+  if(RECV) return;   // в складских режимах без цен
+  const p=BY[id],u=unit(p),n=order[id]||0;
+  $('detail').innerHTML=`<button class="close" id="dClose">✕ Закрыть</button>
+    <img class="big" src="${p.img}" alt="">
+    <h2>${esc(p.model)}</h2><div class="desc">${esc(p.desc)} · ${esc(p.cat)}</div>
+    <div class="kv">
+      <span>Закупка</span><b>${buyText(p)}</b>
+      <span>На складе</span><b>${stk(p)} шт</b>
+      <span>В коробке</span><b>${p.qty} шт</b>
+      <span>Вес брутто</span><b>${gross(p)?gross(p)+' кг'+(p.gross?'':' (вручную)'):'нет в прайсе'}</b>
+      <span>Цена за шт</span><b style="color:var(--ok);font-size:18px">${u?f2(u.total)+' $':'—'}</b>
+      <span>За коробку</span><b>${u?f2(u.total*p.qty)+' $':'—'}</b>
+    </div>
+    ${u?`<div class="calc">Доставка: ${u.g} × ${tariff} ÷ ${p.qty} = <b>${f2(u.ship)} $</b><br>Товар: <b>${f2(u.goods)} $</b></div>`:''}
+    <div class="row" style="margin:12px 0"><span>Коробок в заказе:</span><input type="number" min="0" inputmode="numeric" id="dQty" value="${n||''}"></div>
+    <div class="feat">${esc(p.feat.replace(/(\d\.)\s*(?=[А-ЯA-Z])/g,'\n$1 ').trim())}</div>`;
+  $('detail').classList.add('show');$('detail').scrollTop=0;
+  $('dClose').onclick=closeDetail;
+  $('dQty').oninput=e=>{order[id]=Math.max(0,parseInt(e.target.value)||0);LS.set('order',order);renderOrder()};
+  if(TG) TG.BackButton.show();
+}
+function closeDetail(){$('detail').classList.remove('show');if(TG)TG.BackButton.hide();const y=scrollY;render();scrollTo(0,y)}
+
+// ---------- Telegram Mini App
+let TG=null, canSend=false;
+function initTG(){
+  const t=window.Telegram&&Telegram.WebApp; if(!t||t.platform==='unknown') return;
+  TG=t; document.body.classList.add('tg'); t.ready(); t.expand();
+  const tp=t.themeParams||{}, r=document.documentElement.style;
+  if(tp.secondary_bg_color) r.setProperty('--bg',tp.secondary_bg_color);
+  if(tp.bg_color) r.setProperty('--card',tp.bg_color);
+  if(tp.text_color) r.setProperty('--ink',tp.text_color);
+  if(tp.hint_color) r.setProperty('--mute',tp.hint_color);
+  if(tp.button_color) r.setProperty('--acc',tp.button_color);
+  canSend=!(t.initDataUnsafe&&t.initDataUnsafe.query_id);   // sendData работает только при запуске из кнопки клавиатуры
+  t.BackButton.onClick(closeDetail);
+  t.MainButton.onClick(()=>{
+    if(INV){const r=Object.keys(recv).filter(isSel).map(id=>[id,recv[id].v]);
+      if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify({inv:r})); return}
+    if(RECV){const r=Object.keys(recv).filter(id=>rpcs(id)>0).map(id=>SALE?[id,rpcs(id),sprice(id)?Math.round(sprice(id)*100)/100:null]:[id,rpcs(id)]);
+      if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify(SALE?{sale:r,cur:'KZT'}:{in:r})); return}
+    const o=Object.entries(order).filter(([,b])=>b>0).map(([id,b])=>[id,b]);
+    t.sendData(JSON.stringify({o,w:weights,t:tariff,r:rateManual?rate:null}));
+  });
+  renderOrder();
+}
+function renderRecv(){
+  if(REST){if(TG) TG.MainButton.hide(); return}
+  if(INV){const ids=Object.keys(recv).filter(isSel);
+    $('orderList').innerHTML=ids.length?'<table>'+ids.map(id=>`<tr><td>${esc(BY[id].model)}</td><td class="n">${stk(BY[id])} → <b>${recv[id].v} шт</b></td></tr>`).join('')+'</table>':'<div class="empty">Измените количество у нужных товаров</div>';
+    $('totSum').textContent=ids.length+' изм.';
+    $('totMeta').textContent=ids.length?'Правка остатков':'Ничего не изменено';
+    $('toggle').textContent=$('foot').classList.contains('open')?'Список ▼':'Список ▲';
+    if(TG&&canSend){if(ids.length){TG.MainButton.setText(`✏️ Сохранить остатки · ${ids.length} изм.`);TG.MainButton.show()}else TG.MainButton.hide()}
+    else if(!TG&&ids.length) $('totMeta').textContent+=' · сохранение только из бота';
+    return}
+  const ids=Object.keys(recv).filter(id=>rpcs(id)>0), pcs=ids.reduce((a,id)=>a+rpcs(id),0);
+  const money=ids.reduce((a,id)=>a+rpcs(id)*sprice(id),0), noPrice=ids.filter(id=>!sprice(id)).length;
+  $('orderList').innerHTML=ids.length?'<table>'+ids.map(id=>`<tr><td>${esc(BY[id].model)}</td><td class="n">${recv[id].b?recv[id].b+' кор':''}${recv[id].b&&recv[id].s?' + ':''}${recv[id].s?recv[id].s+' шт':''}</td><td class="n"><b>${rpcs(id)} шт</b>${SALE&&sprice(id)?'<br>'+tg(rpcs(id)*sprice(id)):''}</td></tr>`).join('')+'</table>':`<div class="empty">Укажите, сколько ${SALE?'продали':'пришло'}</div>`;
+  $('totSum').textContent=pcs+' шт'+(SALE&&money?' · '+tg(money):'');
+  $('totMeta').textContent=ids.length?`${SALE?'Продажа':'Приёмка'}: ${ids.length} мод.`+(SALE&&noPrice?` · без цены: ${noPrice}`:''):'Ничего не выбрано';
+  $('toggle').textContent=$('foot').classList.contains('open')?'Список ▼':'Список ▲';
+  if(TG&&canSend){if(ids.length){TG.MainButton.setText(SALE?`📤 Провести продажу · ${pcs} шт`+(money?` · ${tg(money)}`:''):`📥 Провести приёмку · ${pcs} шт`);TG.MainButton.show()}else TG.MainButton.hide()}
+  else if(!TG&&ids.length) $('totMeta').textContent+=' · отправка только из бота';
+}
+function updateMain(sum,count){
+  if(!TG||!canSend) return;
+  if(count){TG.MainButton.setText(`Отправить заказ в бот · ${f2(sum)} $`);TG.MainButton.show()} else TG.MainButton.hide();
+}
+$('rate').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>0){rate=v;rateManual=true;LS.set('rate',rate);LS.set('rateManual',true);showRate();render()}});
+$('tariff').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=0){tariff=v;LS.set('tariff',v);render()}});
+$('refresh').onclick=()=>loadRate(true);
+$('q').addEventListener('input',()=>{clearTimeout(window._qt);window._qt=setTimeout(render,150)});
+$('cat').onchange=render;
+$('inStock').onchange=render;
+$('toggle').onclick=()=>{$('foot').classList.toggle('open');const o=$('foot').classList.contains('open');$('toggle').textContent=RECV?(o?'Список ▼':'Список ▲'):(o?'Заказ ▼':'Заказ ▲')};
+$('clear').onclick=()=>{
+  if(RECV){if(confirm(INV?'Сбросить все правки?':'Очистить всё, что введено?')){recv={};LS.set(RKEY,recv);const y=scrollY;render();scrollTo(0,y)}return}
+  if(confirm('Очистить заказ?')){order={};LS.set('order',order);render()}};
+
+// ---------- вкладка «Файлы»
+function renderFiles(){
+  const total=FILES.reduce((a,f)=>a+f.count,0);
+  $('files').innerHTML=`<div class="note">📤 <b>Добавить прайс</b>: отправьте PDF-файл боту в Telegram. Файл с тем же именем заменит старый.<br>
+    🗑 <b>Удалить</b>: команда /files в боте.<br><span style="color:var(--mute)">Данные обновлены: ${esc(window.DATA_VERSION||'—')}</span></div>`+
+    (FILES.length?FILES.map((f,i)=>`<div class="fcard">
+      <div class="fname">${i+1}. ${esc(f.name)}</div>
+      <div class="fmeta">${esc(f.cat)} · ${f.count} моделей${f.no_weight?` · <span style="color:var(--warn)">без веса брутто: ${f.no_weight}</span>`:''}<br>Добавлен: ${esc(f.added)}</div>
+      <button class="ghost" data-show="${f.id}">Смотреть товары →</button></div>`).join(''):'<div class="empty">Прайсов нет</div>')+
+    `<div class="fmeta" style="text-align:center;color:var(--mute)">Всего: ${FILES.length} файла(ов), ${total} моделей</div>`;
+}
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.body.classList.toggle('ftab',t==='files');
+  $('list').hidden=t==='files'; $('files').hidden=t!=='files';
+  if(t==='files') renderFiles(); scrollTo(0,0);
+}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$('files').addEventListener('click',e=>{const f=e.target.dataset.show;if(f){$('cat').value=f;$('q').value='';showTab('goods');render()}});
+
+$('tariff').value=tariff;
+if(SALE||INV||REST) $('inStock').checked=true;
+if(RECV) $('clear').textContent=INV?'Сбросить':'Очистить';
+render(); loadRate(false);
+if(window.Telegram&&Telegram.WebApp) initTG(); else window.addEventListener('load',initTG);
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
