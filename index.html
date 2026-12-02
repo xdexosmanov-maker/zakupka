@@ -97,7 +97,7 @@ body.rest .rbanner{background:#0f766e}
   <div class="rbanner" id="rbanner">📥 <b>Приёмка на склад</b><br>Выберите прайс и укажите, сколько пришло (коробки и/или штуки).</div>
   <div class="tabs"><button class="tab on" data-tab="goods">🛍 Товары</button><button class="tab" data-tab="files">📂 Файлы</button></div>
   <div class="set">
-    <label class="f" style="display:none">Курс<input id="rate" type="number" step="0.0001" inputmode="decimal"></label>
+    <label class="f">Курс юаня, ¥ за 1 $<input id="rate" type="number" step="0.0001" inputmode="decimal"></label>
     <label class="f">Доставка, $ за 1 кг<input id="tariff" type="number" step="0.01" inputmode="decimal"></label>
   </div>
   <div class="rateinfo"><span id="rateSrc"></span><button class="ghost" id="refresh">↻ обновить курс</button></div>
@@ -186,7 +186,7 @@ async function loadRate(force){
 function showRate(){
   $('rate').value=rate??'';
   $('rateSrc').textContent = rateManual ? 'Курс введён вручную' :
-    rateDate ? 'Курс обновлён '+new Date(rateDate).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    rateDate ? 'Курс юаня обновлён '+new Date(rateDate).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
 }
 
 const FILES=window.FILES||[];
