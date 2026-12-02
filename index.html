@@ -136,6 +136,7 @@ let weights=LS.get('weights',{});   // ручной вес брутто для �
 let order=LS.get('order',{});       // id -> коробок
 for(const k in order) if(!BY[k]) delete order[k];   // товары из удалённых прайсов
 const MODE=(m=>['in','sale','inv','rest'].includes(m)?m:null)(new URLSearchParams(location.search).get('mode'));
+const ADMIN=new URLSearchParams(location.search).get('a')==='1';
 const RECV=!!MODE, SALE=MODE==='sale', INV=MODE==='inv', RKEY={in:'recv',sale:'sale',inv:'inv'}[MODE];
 if(RECV) document.body.classList.add('recv');
 if(SALE){document.body.classList.add('sale');
@@ -214,7 +215,7 @@ function render(){
             За коробку (${p.qty} шт): <b>${f2(u.total*p.qty)} $</b></div>`:''}
         ${REST?'':INV?`<div class="rrow"><span>На складе:</span><input type="number" min="0" inputmode="numeric" data-rv="${p.id}" value="${recv[p.id]?.v??stk(p)}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>`
         :RECV?`<div class="rrow"><span>${SALE?'Продали':'Пришло'}:</span><input type="number" min="0" inputmode="numeric" data-rb="${p.id}" value="${recv[p.id]?.b||''}"><span>кор +</span><input type="number" min="0" inputmode="numeric" data-rs="${p.id}" value="${recv[p.id]?.s||''}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>${SALE?`<div class="rrow"><span>Цена за 1 шт:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rp="${p.id}" value="${recv[p.id]?.p||''}" style="width:80px"><span>₸ или всего за всё:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rtot="${p.id}" value="${recv[p.id]?.t||''}" style="width:96px"><span>₸</span></div>`:''}`
-        :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button></div>`}
+        :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button>${ADMIN&&canSend?`<button class="ghost" data-del="${p.id}" style="color:#d33">🗑</button>`:''}</div>`}
       </div></div>`}).join(''):'<div class="empty">Ничего не найдено</div>';
   renderOrder();
 }
@@ -272,12 +273,18 @@ function openDetail(id){
     </div>
     ${u?`<div class="calc">Доставка: ${u.g} × ${tariff} ÷ ${p.qty} = <b>${f2(u.ship)} $</b><br>Товар: <b>${f2(u.goods)} $</b></div>`:''}
     <div class="row" style="margin:12px 0"><span>Коробок в заказе:</span><input type="number" min="0" inputmode="numeric" id="dQty" value="${n||''}"></div>
+    ${ADMIN&&canSend?`<button class="ghost" data-del="${p.id}" style="color:#d33;width:100%;margin-bottom:12px">🗑 Удалить товар из каталога</button>`:''}
     <div class="feat">${esc(p.feat.replace(/(\d\.)\s*(?=[А-ЯA-Z])/g,'\n$1 ').trim())}</div>`;
   $('detail').classList.add('show');$('detail').scrollTop=0;
   $('dClose').onclick=closeDetail;
   $('dQty').oninput=e=>{order[id]=Math.max(0,parseInt(e.target.value)||0);LS.set('order',order);renderOrder()};
   if(TG) TG.BackButton.show();
 }
+function delProduct(id){
+  const p=BY[id]; if(!p||!TG||!canSend) return;
+  TG.showConfirm(`Удалить ${p.model} из каталога?`,ok=>{ if(ok) TG.sendData(JSON.stringify({rm:[id]})) });
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-del]'); if(b){ev.stopPropagation();delProduct(b.dataset.del)}},true);
 function closeDetail(){$('detail').classList.remove('show');if(TG)TG.BackButton.hide();const y=scrollY;render();scrollTo(0,y)}
 
 // ---------- Telegram Mini App
@@ -293,6 +300,7 @@ function initTG(){
   if(tp.button_color) r.setProperty('--acc',tp.button_color);
   canSend=!(t.initDataUnsafe&&t.initDataUnsafe.query_id);   // sendData работает только при запуске из кнопки клавиатуры
   t.BackButton.onClick(closeDetail);
+  if(ADMIN&&canSend) render();
   t.MainButton.onClick(()=>{
     if(INV){const r=Object.keys(recv).filter(isSel).map(id=>[id,recv[id].v]);
       if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify({inv:r})); return}
