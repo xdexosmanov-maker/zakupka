@@ -24,9 +24,12 @@ input,select{font:inherit;color:var(--ink);background:var(--card);border:1px sol
 .rateinfo{font-size:12px;color:var(--mute);margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--acc);color:#fff;cursor:pointer}
 button.ghost{background:transparent;color:var(--acc);padding:4px 6px}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
 main{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:72px 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px}
+.card>div{min-width:0}
+html,body{overflow-x:hidden;max-width:100%}
+.model,.desc,.meta{overflow-wrap:anywhere}
 .card img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .model{font-weight:700}
@@ -37,8 +40,8 @@ main{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .card.open .calc{display:block}
 .warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px}
 .warn input{margin-top:4px;padding:6px 8px}
-.row{display:flex;gap:6px;align-items:center;margin-top:6px}
-.row input{width:80px;padding:6px 8px}
+.row{display:flex;gap:4px 6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.row input{width:64px;padding:6px 8px}
 .row span{font-size:12px;color:var(--mute)}
 footer{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:6}
 .tot{display:flex;justify-content:space-between;align-items:center;gap:8px}
