@@ -227,7 +227,7 @@ function render(){
             За коробку (${p.qty} шт): <b>${f2(u.total*p.qty)} $</b></div>`:''}
         ${REST?'':INV?`<div class="rrow"><span>На складе:</span><input type="number" min="0" inputmode="numeric" data-rv="${p.id}" value="${recv[p.id]?.v??stk(p)}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>`
         :RECV?`<div class="rrow"><span>${SALE?'Продали':'Пришло'}:</span><input type="number" min="0" inputmode="numeric" data-rb="${p.id}" value="${recv[p.id]?.b||''}"><span>кор +</span><input type="number" min="0" inputmode="numeric" data-rs="${p.id}" value="${recv[p.id]?.s||''}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>${SALE?`<div class="rrow"><span>Цена за 1 шт:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rp="${p.id}" value="${recv[p.id]?.p||''}" style="width:80px"><span>₸ или всего за всё:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rtot="${p.id}" value="${recv[p.id]?.t||''}" style="width:96px"><span>₸</span></div>`:''}`
-        :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button>${ADMIN&&canSend?`<button class="ghost" data-del="${p.id}" style="color:#d33">🗑</button>`:''}</div>`}
+        :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button>${ADMIN&&canSend?`<button class="ghost" data-ph="${p.id}">📷</button><button class="ghost" data-del="${p.id}" style="color:#d33">🗑</button>`:''}</div>`}
       </div></div>`}).join(''):'<div class="empty">Ничего не найдено</div>';
   renderOrder();
 }
@@ -285,7 +285,7 @@ function openDetail(id){
     </div>
     ${u?`<div class="calc">Доставка: ${u.g} × ${tariff} ÷ ${p.qty} = <b>${f2(u.ship)} $</b><br>Товар: <b>${f2(u.goods)} $</b></div>`:''}
     <div class="row" style="margin:12px 0"><span>Коробок в заказе:</span><input type="number" min="0" inputmode="numeric" id="dQty" value="${n||''}"></div>
-    ${ADMIN&&canSend?`<button class="ghost" data-del="${p.id}" style="color:#d33;width:100%;margin-bottom:12px">🗑 Удалить товар из каталога</button>`:''}
+    ${ADMIN&&canSend?`<button class="ghost" data-ph="${p.id}" style="width:100%;margin-bottom:8px">📷 ${p.img?'Сменить':'Добавить'} фото</button><button class="ghost" data-del="${p.id}" style="color:#d33;width:100%;margin-bottom:12px">🗑 Удалить товар из каталога</button>`:''}
     <div class="feat">${esc(p.feat.replace(/(\d\.)\s*(?=[А-ЯA-Z])/g,'\n$1 ').trim())}</div>`;
   $('detail').classList.add('show');$('detail').scrollTop=0;
   $('dClose').onclick=closeDetail;
@@ -296,7 +296,8 @@ function delProduct(id){
   const p=BY[id]; if(!p||!TG||!canSend) return;
   TG.showConfirm(`Удалить ${p.model} из каталога?`,ok=>{ if(ok) TG.sendData(JSON.stringify({rm:[id]})) });
 }
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-del]'); if(b){ev.stopPropagation();delProduct(b.dataset.del)}},true);
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-del]'); if(b){ev.stopPropagation();delProduct(b.dataset.del)}
+  const f=ev.target.closest('[data-ph]'); if(f&&TG&&canSend){ev.stopPropagation();TG.sendData(JSON.stringify({ph:f.dataset.ph}))}},true);
 function closeDetail(){$('detail').classList.remove('show');if(TG)TG.BackButton.hide();const y=scrollY;render();scrollTo(0,y)}
 
 // ---------- Telegram Mini App
