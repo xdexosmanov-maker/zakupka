@@ -103,7 +103,7 @@ body.rest .rbanner{background:#0f766e}
   <div class="rateinfo"><span id="rateSrc"></span><button class="ghost" id="refresh">↻ обновить курс</button></div>
   <div class="filters">
     <input id="q" type="search" placeholder="Поиск: модель, 8&quot;, микрофон…">
-    <select id="cat"></select>
+    <select id="sort"></select>
     <label class="only"><input type="checkbox" id="inStock"> Только в наличии на складе</label>
   </div>
 </header>
@@ -190,13 +190,25 @@ function showRate(){
 }
 
 const FILES=window.FILES||[];
-$('cat').innerHTML='<option value="">Все прайсы ('+P.length+')</option>'+FILES.map(f=>`<option value="${f.id}">${esc(f.cat)} — ${f.count}</option>`).join('');
+const SORTS={'':'Сортировка: как в прайсе',pu:'Цена: сначала дешёвые',pd:'Цена: сначала дорогие',m:'Модель: А → Я',su:'На складе: больше сверху',new:'Сначала новые'};
+$('sort').innerHTML=Object.entries(SORTS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('sort').value=LS.get('sort','');
+function sorted(a){
+  const k=$('sort').value, pr=p=>{const u=unit(p);return u?u.total:Infinity};
+  const b=a.slice();
+  if(k==='pu') b.sort((x,y)=>pr(x)-pr(y));
+  else if(k==='pd') b.sort((x,y)=>(pr(y)===Infinity?-1:pr(y))-(pr(x)===Infinity?-1:pr(x)));
+  else if(k==='m') b.sort((x,y)=>x.model.localeCompare(y.model,'ru',{numeric:true}));
+  else if(k==='su') b.sort((x,y)=>stk(y)-stk(x));
+  else if(k==='new') b.reverse();
+  return b;
+}
 
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 function render(){
-  const q=$('q').value.trim().toLowerCase(), c=$('cat').value, only=$('inStock').checked;
-  const items=P.filter(p=>(!c||p.file===c)&&(!only||stk(p)>0)&&(!q||(p.model+' '+p.desc+' '+p.feat).toLowerCase().includes(q)));
+  const q=$('q').value.trim().toLowerCase(), c='', only=$('inStock').checked;
+  const items=sorted(P).filter(p=>(!c||p.file===c)&&(!only||stk(p)>0)&&(!q||(p.model+' '+p.desc+' '+p.feat).toLowerCase().includes(q)));
   $('list').innerHTML=items.length?items.map(p=>{
     const u=unit(p), n=order[p.id]||'';
     return `<div class="card${RECV&&isSel(p.id)?' got':''}" data-id="${p.id}">
@@ -338,7 +350,7 @@ $('rate').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>
 $('tariff').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>=0){tariff=v;LS.set('tariff',v);render()}});
 $('refresh').onclick=()=>loadRate(true);
 $('q').addEventListener('input',()=>{clearTimeout(window._qt);window._qt=setTimeout(render,150)});
-$('cat').onchange=render;
+$('sort').onchange=()=>{LS.set('sort',$('sort').value);render()};
 $('inStock').onchange=render;
 $('toggle').onclick=()=>{$('foot').classList.toggle('open');const o=$('foot').classList.contains('open');$('toggle').textContent=RECV?(o?'Список ▼':'Список ▲'):(o?'Заказ ▼':'Заказ ▲')};
 $('clear').onclick=()=>{
@@ -363,7 +375,7 @@ function showTab(t){
   if(t==='files') renderFiles(); scrollTo(0,0);
 }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-$('files').addEventListener('click',e=>{const f=e.target.dataset.show;if(f){$('cat').value=f;$('q').value='';showTab('goods');render()}});
+$('files').addEventListener('click',e=>{const f=e.target.dataset.show;if(f){$('q').value='';showTab('goods');render()}});
 
 $('tariff').value=tariff;
 if(SALE||INV||REST) $('inStock').checked=true;
