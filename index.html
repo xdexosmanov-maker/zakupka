@@ -93,6 +93,22 @@ body.rest footer{display:none}
 body.rest .rbanner{background:#0f766e}
 .stk.big{font-size:15px;padding:3px 10px}
 .note{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px;font-size:14px}
+body.info header,body.info footer{display:none}
+body.info{padding-bottom:20px}
+.hrow{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.hrow>div{min-width:0}
+.hn{text-align:right;white-space:nowrap}
+.hk{font-size:12px;color:var(--mute)}
+.hm{font-size:12px;color:var(--mute)}
+.pos{color:var(--ok)} .neg{color:#dc2626}
+button.danger{background:#dc2626;margin-top:12px;width:100%}
+.ptabs{display:flex;gap:6px}
+.ptab{flex:1;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:8px 4px}
+.ptab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.kpis>div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column}
+.kpis span{font-size:12px;color:var(--mute)} .kpis b{font-size:18px} .kpis small{font-size:12px;color:var(--mute)}
+body.off .rbanner{background:#b45309}
 </style>
 </head>
 <body>
@@ -138,9 +154,14 @@ const buyText=p=>{const b=buy(p);return b==null?'—':(kzt?Math.round(b*kzt).toL
 let weights=LS.get('weights',{});   // ручной вес брутто для моделей без веса
 let order=LS.get('order',{});       // id -> коробок
 for(const k in order) if(!BY[k]) delete order[k];   // товары из удалённых прайсов
-const MODE=(m=>['in','sale','inv','rest'].includes(m)?m:null)(new URLSearchParams(location.search).get('mode'));
+const MODE=(m=>['in','sale','inv','rest','off','hist','rep'].includes(m)?m:null)(new URLSearchParams(location.search).get('mode'));
+const INFO=MODE==='hist'||MODE==='rep', OFF=MODE==='off';
+const DATA=(()=>{try{return JSON.parse(new URLSearchParams(location.search).get('d')||'null')}catch(e){return null}})();
 const ADMIN=new URLSearchParams(location.search).get('a')==='1';
-const RECV=!!MODE, SALE=MODE==='sale', INV=MODE==='inv', RKEY={in:'recv',sale:'sale',inv:'inv'}[MODE];
+const RECV=!!MODE&&!INFO, SALE=MODE==='sale', INV=MODE==='inv', RKEY={in:'recv',sale:'sale',inv:'inv',off:'off'}[MODE];
+if(INFO) document.body.classList.add('info');
+if(OFF){document.body.classList.add('off');
+  $('rbanner').innerHTML='🗑 <b>Списание</b><br>Укажите, сколько списали (брак, потеря, подарок) — коробки и/или штуки.'}
 if(RECV) document.body.classList.add('recv');
 if(SALE){document.body.classList.add('sale');
   $('rbanner').innerHTML='📤 <b>Продажа</b><br>Укажите, сколько продали, и цену в тенге: за 1 шт или общую сумму, за сколько продали.'}
@@ -160,7 +181,7 @@ function rtext(id){
   const n=rpcs(id);if(!n) return '';
   let t='= '+n+' шт'; const r=recv[id];
   if(SALE&&sprice(id)) t+=' · '+tg(n*sprice(id))+(r.t?` (${tg(sprice(id))}/шт)`:'');
-  if(SALE&&n>stk(BY[id])) t+=` <span class="over">⚠ на складе ${stk(BY[id])}</span>`;
+  if((SALE||OFF)&&n>stk(BY[id])) t+=` <span class="over">⚠ на складе ${stk(BY[id])}</span>`;
   return t}
 const sprice=id=>{const r=recv[id],n=rpcs(id);if(!r) return 0;return r.t&&n?r.t/n:(r.p||0)};
 const tg=x=>Math.round(x).toLocaleString('ru-RU')+' ₸';
@@ -209,7 +230,34 @@ function sorted(a){
 
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
+const KIND={in:'📥 Приёмка',sale:'📤 Продажа',off:'🗑 Списание',inv:'📋 Правка'};
+let repDays=LS.get('repDays','30');
+function renderInfo(){
+  const tgm=n=>Math.round(n).toLocaleString('ru-RU')+' ₸';
+  if(MODE==='hist'){
+    const rows=DATA||[];
+    $('list').innerHTML=`<div class="note"><b>🕘 История операций</b><br>Последние ${rows.length} записей, новые сверху.</div>`+
+      (rows.length?rows.map(([t,k,m,d,a,pr,u])=>`<div class="hrow"><div><b>${esc(m)}</b> <span class="hk">${KIND[k]||k}</span><br><span class="hm">${new Date(t*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${u?' · '+esc(u):''}</span></div><div class="hn"><b class="${d<0?'neg':'pos'}">${d>0?'+':''}${d}</b> → ${a} шт${pr!=null?'<br><span class="hm">'+tgm(pr)+'/шт</span>':''}</div></div>`).join(''):'<div class="empty">Операций пока не было</div>')+
+      `<button id="hclr" class="danger">🧹 Очистить историю</button>`;
+    const b=$('hclr'); if(b) b.onclick=()=>{
+      if(!TG||!canSend){alert('Очистить можно только из бота: Склад → 🕘 История');return}
+      TG.showConfirm('Очистить всю историю? Остатки не изменятся, отчёт о продажах начнётся с нуля.',ok=>{if(ok) TG.sendData(JSON.stringify({hclr:1}))})};
+    return}
+  const R=DATA||{}, r=R[repDays];
+  const tabs=[['1','Сутки'],['7','Неделя'],['30','Месяц'],['365','Год']].map(([d,n])=>`<button class="ptab${d===repDays?' on':''}" data-days="${d}">${n}</button>`).join('');
+  let body='<div class="empty">Нет данных</div>';
+  if(r){const [pcs,rev,cost,profit,np,op,oc,top]=r;
+    body=!pcs&&!op?'<div class="empty">За этот период продаж и списаний не было</div>':
+    `<div class="kpis"><div><span>Продано</span><b>${pcs} шт</b></div><div><span>Выручка</span><b>${tgm(rev)}</b></div>
+      <div><span>Себестоимость</span><b>${tgm(cost)}</b></div><div><span>Прибыль</span><b class="${profit<0?'neg':'pos'}">${tgm(profit)}</b>${rev?`<small>маржа ${Math.round(profit/rev*100)}%</small>`:''}</div></div>`+
+    (np?`<div class="hm" style="margin:6px 2px">Без цены продажи: ${np} шт — не вошли в выручку</div>`:'')+
+    (op?`<div class="note" style="margin-top:8px">🗑 Списано: <b>${op} шт</b> на ${tgm(oc)}</div>`:'')+
+    (top.length?'<div class="note" style="margin-top:8px"><b>По моделям</b>'+top.map(([m,n,rv,pf])=>`<div class="hrow"><div><b>${esc(m)}</b><br><span class="hm">${n} шт</span></div><div class="hn">${tgm(rv)}<br><span class="hm">прибыль ${tgm(pf)}</span></div></div>`).join('')+'</div>':'')}
+  $('list').innerHTML=`<div class="note"><b>📈 Продажи и прибыль</b></div><div class="ptabs">${tabs}</div>`+body;
+  document.querySelectorAll('.ptab').forEach(b=>b.onclick=()=>{repDays=b.dataset.days;LS.set('repDays',repDays);renderInfo()});
+}
 function render(){
+  if(INFO) return renderInfo();
   const q=$('q').value.trim().toLowerCase(), c='', only=$('inStock').checked;
   const items=sorted(P).filter(p=>(!c||p.file===c)&&(!only||stk(p)>0)&&(!q||(p.model+' '+p.desc+' '+p.feat).toLowerCase().includes(q)));
   $('list').innerHTML=items.length?items.map(p=>{
@@ -229,13 +277,14 @@ function render(){
             Итого за шт: ${f2(u.ship)} + ${f2(u.goods)} = <b>${f2(u.total)} $</b><br>
             За коробку (${p.qty} шт): <b>${f2(u.total*p.qty)} $</b></div>`:''}
         ${REST?'':INV?`<div class="rrow"><span>На складе:</span><input type="number" min="0" inputmode="numeric" data-rv="${p.id}" value="${recv[p.id]?.v??stk(p)}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>`
-        :RECV?`<div class="rrow"><span>${SALE?'Продали':'Пришло'}:</span><input type="number" min="0" inputmode="numeric" data-rb="${p.id}" value="${recv[p.id]?.b||''}"><span>кор +</span><input type="number" min="0" inputmode="numeric" data-rs="${p.id}" value="${recv[p.id]?.s||''}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>${SALE?`<div class="rrow"><span>Цена за 1 шт:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rp="${p.id}" value="${recv[p.id]?.p||''}" style="width:80px"><span>₸ или всего за всё:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rtot="${p.id}" value="${recv[p.id]?.t||''}" style="width:96px"><span>₸</span></div>`:''}`
+        :RECV?`<div class="rrow"><span>${SALE?'Продали':OFF?'Списать':'Пришло'}:</span><input type="number" min="0" inputmode="numeric" data-rb="${p.id}" value="${recv[p.id]?.b||''}"><span>кор +</span><input type="number" min="0" inputmode="numeric" data-rs="${p.id}" value="${recv[p.id]?.s||''}"><span>шт</span><b data-rt="${p.id}">${rtext(p.id)}</b></div>${SALE?`<div class="rrow"><span>Цена за 1 шт:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rp="${p.id}" value="${recv[p.id]?.p||''}" style="width:80px"><span>₸ или всего за всё:</span><input type="number" min="0" step="1" inputmode="decimal" placeholder="₸" data-rtot="${p.id}" value="${recv[p.id]?.t||''}" style="width:96px"><span>₸</span></div>`:''}`
         :`<div class="row"><span>Коробок:</span><input type="number" min="0" inputmode="numeric" data-o="${p.id}" value="${n}"><button class="ghost" data-x="${p.id}">расчёт ▾</button>${ADMIN&&canSend?`<button class="ghost" data-ph="${p.id}">📷</button><button class="ghost" data-del="${p.id}" style="color:#d33">🗑</button>`:''}</div>`}
       </div></div>`}).join(''):'<div class="empty">Ничего не найдено</div>';
   renderOrder();
 }
 
 function renderOrder(){
+  if(INFO) return;
   if(RECV) return renderRecv();
   const ids=Object.keys(order).filter(id=>order[id]>0);
   let sum=0,pcs=0,boxes=0,kg=0,miss=0;
@@ -321,7 +370,7 @@ function initTG(){
     if(INV){const r=Object.keys(recv).filter(isSel).map(id=>[id,recv[id].v]);
       if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify({inv:r})); return}
     if(RECV){const r=Object.keys(recv).filter(id=>rpcs(id)>0).map(id=>SALE?[id,rpcs(id),sprice(id)?Math.round(sprice(id)*100)/100:null]:[id,rpcs(id)]);
-      if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify(SALE?{sale:r,cur:'KZT'}:{in:r})); return}
+      if(!r.length) return; LS.set(RKEY,{}); t.sendData(JSON.stringify(SALE?{sale:r,cur:'KZT'}:OFF?{off:r}:{in:r})); return}
     const o=Object.entries(order).filter(([,b])=>b>0).map(([id,b])=>[id,b]);
     t.sendData(JSON.stringify({o,w:weights,t:tariff,r:rateManual?rate:null}));
   });
@@ -339,11 +388,11 @@ function renderRecv(){
     return}
   const ids=Object.keys(recv).filter(id=>rpcs(id)>0), pcs=ids.reduce((a,id)=>a+rpcs(id),0);
   const money=ids.reduce((a,id)=>a+rpcs(id)*sprice(id),0), noPrice=ids.filter(id=>!sprice(id)).length;
-  $('orderList').innerHTML=ids.length?'<table>'+ids.map(id=>`<tr><td>${esc(BY[id].model)}</td><td class="n">${recv[id].b?recv[id].b+' кор':''}${recv[id].b&&recv[id].s?' + ':''}${recv[id].s?recv[id].s+' шт':''}</td><td class="n"><b>${rpcs(id)} шт</b>${SALE&&sprice(id)?'<br>'+tg(rpcs(id)*sprice(id)):''}</td></tr>`).join('')+'</table>':`<div class="empty">Укажите, сколько ${SALE?'продали':'пришло'}</div>`;
+  $('orderList').innerHTML=ids.length?'<table>'+ids.map(id=>`<tr><td>${esc(BY[id].model)}</td><td class="n">${recv[id].b?recv[id].b+' кор':''}${recv[id].b&&recv[id].s?' + ':''}${recv[id].s?recv[id].s+' шт':''}</td><td class="n"><b>${rpcs(id)} шт</b>${SALE&&sprice(id)?'<br>'+tg(rpcs(id)*sprice(id)):''}</td></tr>`).join('')+'</table>':`<div class="empty">Укажите, сколько ${SALE?'продали':OFF?'списать':'пришло'}</div>`;
   $('totSum').textContent=pcs+' шт'+(SALE&&money?' · '+tg(money):'');
-  $('totMeta').textContent=ids.length?`${SALE?'Продажа':'Приёмка'}: ${ids.length} мод.`+(SALE&&noPrice?` · без цены: ${noPrice}`:''):'Ничего не выбрано';
+  $('totMeta').textContent=ids.length?`${SALE?'Продажа':OFF?'Списание':'Приёмка'}: ${ids.length} мод.`+(SALE&&noPrice?` · без цены: ${noPrice}`:''):'Ничего не выбрано';
   $('toggle').textContent=$('foot').classList.contains('open')?'Список ▼':'Список ▲';
-  if(TG&&canSend){if(ids.length){TG.MainButton.setText(SALE?`📤 Провести продажу · ${pcs} шт`+(money?` · ${tg(money)}`:''):`📥 Провести приёмку · ${pcs} шт`);TG.MainButton.show()}else TG.MainButton.hide()}
+  if(TG&&canSend){if(ids.length){TG.MainButton.setText(SALE?`📤 Провести продажу · ${pcs} шт`+(money?` · ${tg(money)}`:''):OFF?`🗑 Провести списание · ${pcs} шт`:`📥 Провести приёмку · ${pcs} шт`);TG.MainButton.show()}else TG.MainButton.hide()}
   else if(!TG&&ids.length) $('totMeta').textContent+=' · отправка только из бота';
 }
 function updateMain(sum,count){
@@ -382,7 +431,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.tab
 $('files').addEventListener('click',e=>{const f=e.target.dataset.show;if(f){$('q').value='';showTab('goods');render()}});
 
 $('tariff').value=tariff;
-if(SALE||INV||REST) $('inStock').checked=true;
+if(SALE||INV||REST||OFF) $('inStock').checked=true;
 if(RECV) $('clear').textContent=INV?'Сбросить':'Очистить';
 render(); loadRate(false);
 if(window.Telegram&&Telegram.WebApp) initTG(); else window.addEventListener('load',initTG);
